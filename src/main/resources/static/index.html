@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PRJ-6 | Araç Servis ve Bakım Yönetim Sistemi</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Toast Bildirim Alanı -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- GİRİŞ & KAYIT EKRANI -->
+    <section id="auth-view" class="auth-screen">
+        <div class="auth-wrapper">
+            <div class="auth-brand-panel">
+                <div class="brand-logo">
+                    <span class="logo-icon">⚙</span>
+                    <div>
+                        <h1>OtoServis Pro</h1>
+                        <p class="subtitle">PRJ-6 · Araç Servis ve Bakım Yönetim Sistemi</p>
+                    </div>
+                </div>
+                <p class="brand-desc">
+                    Randevudan araç teslimine kadar tüm servis süreçlerini tek panelden yönetin.
+                    Gerçek zamanlı iş emri takibi, otomatik bakım geçmişi ve akıllı ücretlendirme.
+                </p>
+
+                <!-- Demo Hesaplar Kutusu -->
+                <div class="demo-box">
+                    <div class="demo-box-header">
+                        <span>🔑 Test / Demo Hesap Bilgileri</span>
+                        <small>Hızlı doldurmak için tıklayın</small>
+                    </div>
+                    <div class="demo-accounts">
+                        <button type="button" class="demo-card" onclick="fillDemoLogin('admin@aracservis.com', 'admin123')">
+                            <span class="role-pill pill-admin">Yönetici</span>
+                            <strong>admin@aracservis.com</strong>
+                            <span>Şifre: <code>admin123</code></span>
+                        </button>
+                        <button type="button" class="demo-card" onclick="fillDemoLogin('personel@aracservis.com', 'personel123')">
+                            <span class="role-pill pill-staff">Servis Personeli</span>
+                            <strong>personel@aracservis.com</strong>
+                            <span>Şifre: <code>personel123</code></span>
+                        </button>
+                        <button type="button" class="demo-card" onclick="fillDemoLogin('musteri@aracservis.com', 'musteri123')">
+                            <span class="role-pill pill-customer">Müşteri</span>
+                            <strong>musteri@aracservis.com</strong>
+                            <span>Şifre: <code>musteri123</code></span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="arch-badges">
+                    <span>Singleton</span>
+                    <span>Factory</span>
+                    <span>State</span>
+                    <span>Observer</span>
+                    <span>Strategy</span>
+                    <span>Builder</span>
+                </div>
+            </div>
+
+            <div class="auth-form-panel">
+                <div class="auth-tabs">
+                    <button type="button" id="tab-login" class="auth-tab active" onclick="switchAuthTab('login')">Giriş Yap</button>
+                    <button type="button" id="tab-register" class="auth-tab" onclick="switchAuthTab('register')">Müşteri Kaydı</button>
+                </div>
+
+                <!-- Giriş Formu -->
+                <form id="login-form" class="auth-form" onsubmit="handleLogin(event)">
+                    <h2>Hesabınıza Giriş Yapın</h2>
+                    <p class="form-hint">Rolünüze özel kontrol paneline yönlendirileceksiniz.</p>
+                    <div class="form-group">
+                        <label for="login-email">E-posta Adresi</label>
+                        <input type="email" id="login-email" required placeholder="ornek@aracservis.com">
+                    </div>
+                    <div class="form-group">
+                        <label for="login-password">Şifre</label>
+                        <input type="password" id="login-password" required placeholder="••••••••">
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block">Giriş Yap</button>
+                </form>
+
+                <!-- Kayıt Formu -->
+                <form id="register-form" class="auth-form hidden" onsubmit="handleRegister(event)">
+                    <h2>Yeni Müşteri Hesabı</h2>
+                    <p class="form-hint">Araçlarınızı ekleyin, kolayca randevu oluşturun ve servis durumunu takip edin.</p>
+                    <div class="form-group">
+                        <label for="reg-fullname">Ad Soyad</label>
+                        <input type="text" id="reg-fullname" required placeholder="Örn: Ali Veli">
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="reg-email">E-posta</label>
+                            <input type="email" id="reg-email" required placeholder="ali@ornek.com">
+                        </div>
+                        <div class="form-group">
+                            <label for="reg-phone">Telefon</label>
+                            <input type="text" id="reg-phone" required placeholder="05XX XXX XX XX">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-address">Adres</label>
+                        <input type="text" id="reg-address" placeholder="İlçe / Şehir">
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-password">Şifre (en az 6 karakter)</label>
+                        <input type="password" id="reg-password" required minlength="6" placeholder="••••••••">
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block">Kayıt Ol ve Başla</button>
+                </form>
+            </div>
+        </div>
+    </section>
+
+    <!-- ANA UYGULAMA PANELİ -->
+    <div id="app-view" class="app-layout hidden">
+        <aside id="sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <div class="sidebar-brand">
+                    <span class="logo-icon small">⚙</span>
+                    <div>
+                        <strong>OtoServis Pro</strong>
+                        <small id="sidebar-role-label">Panel</small>
+                    </div>
+                </div>
+                <button type="button" class="mobile-close-btn" onclick="toggleSidebar()">✕</button>
+            </div>
+
+            <nav id="sidebar-nav" class="sidebar-nav"></nav>
+
+            <div class="sidebar-footer">
+                <div class="user-mini">
+                    <div class="user-avatar" id="user-avatar">U</div>
+                    <div class="user-meta">
+                        <strong id="sidebar-user-name">Kullanıcı</strong>
+                        <small id="sidebar-user-email">email</small>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-outline-light btn-sm btn-block" onclick="handleLogout()">Çıkış Yap</button>
+            </div>
+        </aside>
+
+        <div class="main-container">
+            <header class="topbar">
+                <div class="topbar-left">
+                    <button type="button" class="menu-toggle" onclick="toggleSidebar()">☰</button>
+                    <h2 id="page-title">Panel</h2>
+                </div>
+                <div class="topbar-right">
+                    <span id="topbar-role-badge" class="role-pill">Rol</span>
+                    <button type="button" id="notif-bell-btn" class="notif-btn hidden" onclick="navigateTo('notifications')" title="Bildirimler">
+                        🔔 <span id="notif-badge" class="notif-count hidden">0</span>
+                    </button>
+                </div>
+            </header>
+
+            <main id="content-area" class="content-area"></main>
+        </div>
+    </div>
+
+    <!-- GENEL MODAL -->
+    <div id="modal-overlay" class="modal-overlay hidden" onclick="closeModalOnBackdrop(event)">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="modal-title">Başlık</h3>
+                <button type="button" class="modal-close" onclick="closeModal()">✕</button>
+            </div>
+            <div id="modal-body" class="modal-body"></div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
