@@ -590,6 +590,6 @@ Giriş ekranındaki **Test / Demo Hesap Bilgileri** kutusundan tek tıkla doldur
 
 | # | Ad Soyad | Öğrenci Numarası | Görev / Sorumluluk Alanı | GitHub Profili |
 | :-: | :--- | :--- | :--- | :--- |
-| 1 | *[Üye 1 Ad Soyad]* | *[Öğrenci No]* | *[Örn: Backend Mimarisi & Tasarım Desenleri]* | [@kullaniciadi1](https://github.com/kullaniciadi1) |
+| 1 | *[Efe EKMEKCİ]* | *[1240505075]* | *[ Frontend (HTML/CSS/JS) & Testler]* | [@kullaniciadi1](https://github.com/kullaniciadi1) |
 | 2 | *[Üye 2 Ad Soyad]* | *[Öğrenci No]* | *[Örn: Veritabanı (SQLite/JDBC) & REST API]* | [@kullaniciadi2](https://github.com/kullaniciadi2) |
-| 3 | *[Üye 3 Ad Soyad]* | *[Öğrenci No]* | *[Örn: Frontend (HTML/CSS/JS) & Testler]* | [@kullaniciadi3](https://github.com/kullaniciadi3) |
+
