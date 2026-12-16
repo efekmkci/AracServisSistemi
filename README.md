@@ -591,5 +591,5 @@ Giriş ekranındaki **Test / Demo Hesap Bilgileri** kutusundan tek tıkla doldur
 | # | Ad Soyad | Öğrenci Numarası | Görev / Sorumluluk Alanı | GitHub Profili |
 | :-: | :--- | :--- | :--- | :--- |
 | 1 | *[Efe EKMEKCİ]* | *[1240505075]* | *[ Frontend (HTML/CSS/JS) & Testler]* | [@efekmkci](https://github.com/efekmkci) |
-| 2 | *[Üye 2 Ad Soyad]* | *[Öğrenci No]* | *[Örn: Veritabanı (SQLite/JDBC) & REST API]* | [@kullaniciadi2](https://github.com/kullaniciadi2) |
+| 2 | *Emre KARA* | *1240505019* | *Backend Mimarisi, Tasarım Desenleri & Veritabanı (SQLite/JDBC)* | @emrekara123  https://github.com/emrekara123 |
 
