@@ -82,4 +82,18 @@ public class VehicleService {
         vehicleRepository.update(existing);
         return vehicleRepository.findById(vehicleId).orElse(existing);
     }
+
+    public void deleteVehicle(BaseUser requester, Long vehicleId) {
+        Vehicle existing = vehicleRepository.findById(vehicleId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Silinecek araç bulunamadı."));
+
+        if (requester.getRole() == Role.CUSTOMER && !existing.getCustomerId().equals(requester.getId())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Yalnızca kendi araçlarınızı silebilirsiniz.");
+        }
+        if (vehicleRepository.hasActiveAppointmentsOrWorkOrders(vehicleId)) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Bu aracın aktif randevusu veya devam eden iş emri olduğu için silinemez.");
+        }
+        vehicleRepository.deleteById(vehicleId);
+    }
 }

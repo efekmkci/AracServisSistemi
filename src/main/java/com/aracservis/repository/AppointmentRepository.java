@@ -69,15 +69,49 @@ public class AppointmentRepository {
         });
     }
 
-    public boolean existsActiveByVehicleAndDate(Long vehicleId, LocalDate date) {
+    public Appointment update(Appointment appointment) {
+        appointment.validate();
         return db.execute(conn -> {
             String sql = """
-                    SELECT COUNT(*) FROM appointments
-                    WHERE vehicle_id = ? AND appointment_date = ? AND status != 'IPTAL_EDILDI'
+                    UPDATE appointments
+                    SET service_type_id = ?, appointment_date = ?, description = ?
+                    WHERE id = ?
                     """;
+            try (PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setLong(1, appointment.getServiceTypeId());
+                ps.setString(2, appointment.getAppointmentDate().toString());
+                ps.setString(3, appointment.getDescription());
+                ps.setLong(4, appointment.getId());
+                ps.executeUpdate();
+                return appointment;
+            }
+        });
+    }
+
+    public void deleteById(Long id) {
+        db.executeVoid(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM appointments WHERE id = ?")) {
+                ps.setLong(1, id);
+                ps.executeUpdate();
+            }
+        });
+    }
+
+    public boolean existsActiveByVehicleAndDate(Long vehicleId, LocalDate date) {
+        return existsActiveByVehicleAndDateExcludingId(vehicleId, date, null);
+    }
+
+    public boolean existsActiveByVehicleAndDateExcludingId(Long vehicleId, LocalDate date, Long excludeId) {
+        return db.execute(conn -> {
+            String sql = excludeId == null
+                    ? "SELECT COUNT(*) FROM appointments WHERE vehicle_id = ? AND appointment_date = ? AND status != 'IPTAL_EDILDI'"
+                    : "SELECT COUNT(*) FROM appointments WHERE vehicle_id = ? AND appointment_date = ? AND status != 'IPTAL_EDILDI' AND id != ?";
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setLong(1, vehicleId);
                 ps.setString(2, date.toString());
+                if (excludeId != null) {
+                    ps.setLong(3, excludeId);
+                }
                 try (ResultSet rs = ps.executeQuery()) {
                     return rs.next() && rs.getLong(1) > 0;
                 }
@@ -109,7 +143,7 @@ public class AppointmentRepository {
         });
     }
 
-    public List<Appointment> findFiltered(String date, String plate, Long serviceTypeId, String status) {
+    public List<Appointment> findFiltered(String date, String customer, String plate, Long serviceTypeId, String status) {
         return db.execute(conn -> {
             StringBuilder sb = new StringBuilder(BASE_SELECT).append(" WHERE 1=1 ");
             List<Object> params = new ArrayList<>();
@@ -117,6 +151,12 @@ public class AppointmentRepository {
             if (date != null && !date.isBlank()) {
                 sb.append(" AND a.appointment_date = ? ");
                 params.add(date.trim());
+            }
+            if (customer != null && !customer.isBlank()) {
+                String pattern = "%" + customer.trim().toLowerCase() + "%";
+                sb.append(" AND (lower(u.full_name) LIKE ? OR lower(u.phone) LIKE ?) ");
+                params.add(pattern);
+                params.add(pattern);
             }
             if (plate != null && !plate.isBlank()) {
                 sb.append(" AND lower(v.plate) LIKE ? ");

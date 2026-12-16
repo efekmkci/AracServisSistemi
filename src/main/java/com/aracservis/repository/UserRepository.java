@@ -183,6 +183,26 @@ public class UserRepository {
         });
     }
 
+    public boolean hasAssignedWorkOrders(Long staffId) {
+        return db.execute(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement("SELECT COUNT(*) FROM work_orders WHERE staff_id = ?")) {
+                ps.setLong(1, staffId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    return rs.next() && rs.getLong(1) > 0;
+                }
+            }
+        });
+    }
+
+    public void deleteById(Long id) {
+        db.executeVoid(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM users WHERE id = ?")) {
+                ps.setLong(1, id);
+                ps.executeUpdate();
+            }
+        });
+    }
+
     private BaseUser mapRow(ResultSet rs) throws SQLException {
         return UserFactory.createUser(
                 rs.getString("role"),

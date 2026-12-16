@@ -26,11 +26,12 @@ public class AppointmentController {
     @GetMapping
     public List<Appointment> list(@RequestHeader(value = "X-Auth-Token", required = false) String token,
                                   @RequestParam(value = "date", required = false) String date,
+                                  @RequestParam(value = "customer", required = false) String customer,
                                   @RequestParam(value = "plate", required = false) String plate,
                                   @RequestParam(value = "serviceTypeId", required = false) Long serviceTypeId,
                                   @RequestParam(value = "status", required = false) String status) {
         BaseUser user = authService.requireUser(token);
-        return appointmentService.listAppointments(user, date, plate, serviceTypeId, status);
+        return appointmentService.listAppointments(user, date, customer, plate, serviceTypeId, status);
     }
 
     @PostMapping
@@ -46,6 +47,19 @@ public class AppointmentController {
         return appointmentService.createAppointment(user, vehicleId, serviceTypeId, date, description);
     }
 
+    @PutMapping("/{id}")
+    public Appointment update(@RequestHeader(value = "X-Auth-Token", required = false) String token,
+                              @PathVariable Long id,
+                              @RequestBody Map<String, Object> body) {
+        authService.requireUser(token, Role.SERVICE_STAFF, Role.ADMIN);
+        Long serviceTypeId = body.get("serviceTypeId") != null && !body.get("serviceTypeId").toString().isBlank()
+                ? Long.parseLong(body.get("serviceTypeId").toString()) : null;
+        LocalDate date = body.get("appointmentDate") != null && !body.get("appointmentDate").toString().isBlank()
+                ? LocalDate.parse(body.get("appointmentDate").toString()) : null;
+        String description = body.get("description") != null ? body.get("description").toString() : null;
+        return appointmentService.updateAppointment(id, serviceTypeId, date, description);
+    }
+
     @PutMapping("/{id}/approve")
     public Appointment approve(@RequestHeader(value = "X-Auth-Token", required = false) String token,
                                @PathVariable Long id) {
@@ -58,5 +72,13 @@ public class AppointmentController {
                               @PathVariable Long id) {
         BaseUser user = authService.requireUser(token);
         return appointmentService.cancelAppointment(user, id);
+    }
+
+    @DeleteMapping("/{id}")
+    public Map<String, String> delete(@RequestHeader(value = "X-Auth-Token", required = false) String token,
+                                      @PathVariable Long id) {
+        BaseUser user = authService.requireUser(token);
+        appointmentService.deleteAppointment(user, id);
+        return Map.of("message", "Randevu kaydı başarıyla silindi.");
     }
 }

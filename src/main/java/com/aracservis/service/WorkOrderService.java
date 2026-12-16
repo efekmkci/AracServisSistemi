@@ -8,6 +8,7 @@ import com.aracservis.model.ServiceType;
 import com.aracservis.model.Vehicle;
 import com.aracservis.model.WorkOrder;
 import com.aracservis.pattern.builder.WorkOrderBuilder;
+import com.aracservis.pattern.observer.MaintenanceHistoryObserver;
 import com.aracservis.pattern.observer.WorkOrderSubject;
 import com.aracservis.pattern.strategy.PricingContext;
 import com.aracservis.repository.AppointmentRepository;
@@ -30,17 +31,20 @@ public class WorkOrderService {
     private final VehicleRepository vehicleRepository;
     private final ServiceTypeRepository serviceTypeRepository;
     private final WorkOrderSubject workOrderSubject;
+    private final MaintenanceHistoryObserver maintenanceHistoryObserver;
 
     public WorkOrderService(WorkOrderRepository workOrderRepository,
                             AppointmentRepository appointmentRepository,
                             VehicleRepository vehicleRepository,
                             ServiceTypeRepository serviceTypeRepository,
-                            WorkOrderSubject workOrderSubject) {
+                            WorkOrderSubject workOrderSubject,
+                            MaintenanceHistoryObserver maintenanceHistoryObserver) {
         this.workOrderRepository = workOrderRepository;
         this.appointmentRepository = appointmentRepository;
         this.vehicleRepository = vehicleRepository;
         this.serviceTypeRepository = serviceTypeRepository;
         this.workOrderSubject = workOrderSubject;
+        this.maintenanceHistoryObserver = maintenanceHistoryObserver;
     }
 
     public List<WorkOrder> listWorkOrders(BaseUser requester, String status, String plate) {
@@ -172,7 +176,10 @@ public class WorkOrderService {
         }
 
         workOrderRepository.update(workOrder);
-        return workOrderRepository.findById(workOrderId).orElse(workOrder);
+        WorkOrder updated = workOrderRepository.findById(workOrderId).orElse(workOrder);
+        // Bakım geçmişindeki tutar ve not bilgisini de senkronize et
+        maintenanceHistoryObserver.onWorkOrderStatusChanged(updated, updated.getStatus(), updated.getStatus());
+        return updated;
     }
 
     public Map<String, Object> previewPricing(double basePrice, String pricingType, double extraPartsCost) {

@@ -126,6 +126,19 @@ public class AdminService {
         return userRepository.findById(id).orElse(existing);
     }
 
+    public void deleteStaff(Long id) {
+        BaseUser existing = userRepository.findById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Servis personeli bulunamadı."));
+        if (existing.getRole() != Role.SERVICE_STAFF) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Belirtilen kullanıcı servis personeli değil.");
+        }
+        if (userRepository.hasAssignedWorkOrders(id)) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Bu personele atanmış iş emirleri bulunduğu için silinemez; bunun yerine hesabı pasif yapabilirsiniz.");
+        }
+        userRepository.deleteById(id);
+    }
+
     // --- Servis Türleri Yönetimi (Yönetici) ---
     public List<ServiceType> listServiceTypes(boolean onlyActive) {
         return serviceTypeRepository.findAll(onlyActive);
@@ -145,6 +158,16 @@ public class AdminService {
         existing.setEstimatedDurationMinutes(estimatedDurationMinutes);
         existing.setActive(active);
         return serviceTypeRepository.update(existing);
+    }
+
+    public void deleteServiceType(Long id) {
+        serviceTypeRepository.findById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Servis türü bulunamadı."));
+        if (serviceTypeRepository.isReferenced(id)) {
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Bu servis türü mevcut randevu veya iş emirlerinde kullanıldığı için silinemez; bunun yerine pasif yapabilirsiniz.");
+        }
+        serviceTypeRepository.deleteById(id);
     }
 
     // --- Yönetici Özet Paneli ---
@@ -169,7 +192,7 @@ public class AdminService {
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("stats", stats);
-        result.put("appointments", appointmentRepository.findFiltered(null, null, null, null));
+        result.put("appointments", appointmentRepository.findFiltered(null, null, null, null, null));
         result.put("workOrders", workOrderRepository.findAll(null, null));
         return result;
     }

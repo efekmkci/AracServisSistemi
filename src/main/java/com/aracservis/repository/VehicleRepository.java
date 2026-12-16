@@ -149,6 +149,34 @@ public class VehicleRepository {
         });
     }
 
+    public boolean hasActiveAppointmentsOrWorkOrders(Long vehicleId) {
+        return db.execute(conn -> {
+            String aptSql = "SELECT COUNT(*) FROM appointments WHERE vehicle_id = ? AND status IN ('BEKLIYOR', 'ONAYLANDI')";
+            try (PreparedStatement ps = conn.prepareStatement(aptSql)) {
+                ps.setLong(1, vehicleId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next() && rs.getLong(1) > 0) return true;
+                }
+            }
+            String woSql = "SELECT COUNT(*) FROM work_orders WHERE vehicle_id = ? AND status IN ('BEKLIYOR', 'ISLEME_ALINDI', 'BAKIM_DEVAM_EDIYOR')";
+            try (PreparedStatement ps = conn.prepareStatement(woSql)) {
+                ps.setLong(1, vehicleId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    return rs.next() && rs.getLong(1) > 0;
+                }
+            }
+        });
+    }
+
+    public void deleteById(Long id) {
+        db.executeVoid(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM vehicles WHERE id = ?")) {
+                ps.setLong(1, id);
+                ps.executeUpdate();
+            }
+        });
+    }
+
     private Vehicle mapRow(ResultSet rs) throws SQLException {
         Vehicle v = new Vehicle(
                 rs.getLong("id"),

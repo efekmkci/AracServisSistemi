@@ -4,8 +4,11 @@ import com.aracservis.model.Admin;
 import com.aracservis.model.Appointment;
 import com.aracservis.model.BaseUser;
 import com.aracservis.model.Customer;
+import com.aracservis.model.MaintenanceHistory;
 import com.aracservis.model.Role;
 import com.aracservis.model.ServiceStaff;
+import com.aracservis.model.ServiceType;
+import com.aracservis.model.Vehicle;
 import com.aracservis.model.WorkOrder;
 import com.aracservis.pattern.builder.WorkOrderBuilder;
 import com.aracservis.pattern.factory.UserFactory;
@@ -16,8 +19,10 @@ import com.aracservis.pattern.strategy.StandardPricing;
 import com.aracservis.pattern.strategy.UrgentPricing;
 import com.aracservis.repository.MaintenanceHistoryRepository;
 import com.aracservis.repository.NotificationRepository;
+import com.aracservis.service.AdminService;
 import com.aracservis.service.AppointmentService;
 import com.aracservis.service.AuthService;
+import com.aracservis.service.VehicleService;
 import com.aracservis.service.WorkOrderService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,6 +49,12 @@ class AracServisIntegrationTest {
 
     @Autowired
     private AuthService authService;
+
+    @Autowired
+    private VehicleService vehicleService;
+
+    @Autowired
+    private AdminService adminService;
 
     @Autowired
     private AppointmentService appointmentService;
@@ -163,7 +174,56 @@ class AracServisIntegrationTest {
         assertTrue(notifAfter > notifBefore, "Observer deseni müşteriye otomatik bildirim eklemelidir.");
         assertFalse(maintenanceHistoryRepository.findByVehicleId(1L).isEmpty(), "Observer bakım geçmişini güncellemelidir.");
 
+        // Fiyat güncellendiğinde maintenance_history tutarı da senkronize olmalı
+        WorkOrder repriced = workOrderService.updatePricing(wo.getId(), "DISCOUNTED", 100.0, 2000.0, "İndirimli tarife", staff);
+        assertEquals(1800.0, repriced.getTotalPrice());
+        MaintenanceHistory syncedHistory = maintenanceHistoryRepository.findByVehicleId(1L).stream()
+                .filter(h -> wo.getId().equals(h.getWorkOrderId()))
+                .findFirst()
+                .orElseThrow();
+        assertEquals(1800.0, syncedHistory.getTotalCost());
+
         // Test verisini temiz bırakmak için iptal edelim
         workOrderService.transitionStatus(wo.getId(), "IPTAL_EDILDI", staff, "Otomatik test temizliği");
+    }
+
+    @Test
+    void testCrudDeleteAppointmentUpdateAndCustomerFilter() {
+        BaseUser customer = (BaseUser) authService.login("musteri@aracservis.com", "musteri123").get("user");
+        BaseUser staff = (BaseUser) authService.login("personel@aracservis.com", "personel123").get("user");
+
+        // 1. Araç ekle -> güncelle -> sil (CRUD)
+        Vehicle tempVehicle = vehicleService.createVehicle(customer, null, "35 TST 999", "Honda", "Civic", 2022, 15000);
+        assertNotNull(tempVehicle.getId());
+
+        // 2. Randevu oluştur -> müşteri adına göre filtrele -> güncelle -> sil
+        LocalDate d1 = LocalDate.now().plusDays(50);
+        LocalDate d2 = LocalDate.now().plusDays(51);
+        Appointment apt = appointmentService.createAppointment(customer, tempVehicle.getId(), 1L, d1, "İlk açıklama");
+
+        var filtered = appointmentService.listAppointments(staff, null, "Ayşe", "35 TST 999", null, null);
+        assertEquals(1, filtered.size());
+
+        Appointment updatedApt = appointmentService.updateAppointment(apt.getId(), 2L, d2, "Güncellenmiş açıklama");
+        assertEquals(d2, updatedApt.getAppointmentDate());
+        assertEquals(2L, updatedApt.getServiceTypeId());
+        assertEquals("Güncellenmiş açıklama", updatedApt.getDescription());
+
+        // Aktif randevusu olan araç silinememeli
+        assertThrows(RuntimeException.class, () -> vehicleService.deleteVehicle(customer, tempVehicle.getId()));
+
+        // Randevuyu sil -> sonra aracı sil
+        appointmentService.deleteAppointment(staff, apt.getId());
+        vehicleService.deleteVehicle(customer, tempVehicle.getId());
+
+        // 3. Servis türü oluştur -> sil
+        ServiceType tempSt = adminService.createServiceType("Geçici Test Servisi", "Test", 500.0, 30, true);
+        assertNotNull(tempSt.getId());
+        adminService.deleteServiceType(tempSt.getId());
+
+        // 4. Servis personeli oluştur -> sil
+        BaseUser tempStaff = adminService.createStaff("Geçici Personel", "temp.staff@aracservis.com", "test123", "05009998877", "Lastik", "SRV-999");
+        assertNotNull(tempStaff.getId());
+        adminService.deleteStaff(tempStaff.getId());
     }
 }

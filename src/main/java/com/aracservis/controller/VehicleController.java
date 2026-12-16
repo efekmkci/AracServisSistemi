@@ -55,6 +55,14 @@ public class VehicleController {
         return vehicleService.updateVehicle(user, id, customerId, plate, brand, model, year, mileage);
     }
 
+    @DeleteMapping("/{id}")
+    public Map<String, String> delete(@RequestHeader(value = "X-Auth-Token", required = false) String token,
+                                      @PathVariable Long id) {
+        BaseUser user = authService.requireUser(token);
+        vehicleService.deleteVehicle(user, id);
+        return Map.of("message", "Araç başarıyla silindi.");
+    }
+
     private Long toLong(Object val) {
         if (val == null || val.toString().isBlank()) return null;
         return Long.parseLong(val.toString());

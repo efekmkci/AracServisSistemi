@@ -434,7 +434,10 @@ async function renderCustomerVehicles() {
                             <td>${v.year}</td>
                             <td>${Number(v.mileage).toLocaleString('tr-TR')} km</td>
                             <td>
-                                <button class="btn btn-secondary btn-sm" onclick='openVehicleModal(${JSON.stringify(v)})'>Düzenle</button>
+                                <div class="btn-group">
+                                    <button class="btn btn-secondary btn-sm" onclick='openVehicleModal(${JSON.stringify(v)})'>Düzenle</button>
+                                    <button class="btn btn-danger btn-sm" onclick="deleteVehicle(${v.id}, '${escapeHtml(v.plate)}')">Sil</button>
+                                </div>
                             </td>
                         </tr>`).join('')}
                     </tbody>
@@ -524,6 +527,17 @@ async function submitVehicleForm(e, vehicleId) {
     }
 }
 
+async function deleteVehicle(vehicleId, plate) {
+    if (!confirm(`"${plate}" plakalı aracı silmek istediğinize emin misiniz?`)) return;
+    try {
+        await api(`/api/vehicles/${vehicleId}`, { method: 'DELETE' });
+        showToast('Araç başarıyla silindi.', 'success');
+        navigateTo(state.activePage);
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+}
+
 async function renderCustomerAppointments() {
     const [vehicles, appointments, serviceTypes] = await Promise.all([
         api('/api/vehicles'),
@@ -585,9 +599,15 @@ async function renderCustomerAppointments() {
                             <td>${escapeHtml(a.description || '-')}</td>
                             <td><span class="badge badge-${a.status}">${STATUS_LABELS[a.status] || a.status}</span></td>
                             <td>
-                                ${['BEKLIYOR', 'ONAYLANDI'].includes(a.status)
-                                    ? `<button class="btn btn-danger btn-sm" onclick="cancelAppointment(${a.id})">İptal Et</button>`
-                                    : '<small style="color:var(--slate-500)">-</small>'}
+                                <div class="btn-group">
+                                    ${['BEKLIYOR', 'ONAYLANDI'].includes(a.status)
+                                        ? `<button class="btn btn-warning btn-sm" onclick="cancelAppointment(${a.id})">İptal Et</button>`
+                                        : ''}
+                                    ${['BEKLIYOR', 'IPTAL_EDILDI'].includes(a.status)
+                                        ? `<button class="btn btn-danger btn-sm" onclick="deleteAppointment(${a.id})">Sil</button>`
+                                        : ''}
+                                    ${a.status === 'IS_EMRINE_DONUSTU' ? '<small style="color:var(--slate-500)">-</small>' : ''}
+                                </div>
                             </td>
                         </tr>`).join('')}
                     </tbody>
@@ -621,6 +641,17 @@ async function cancelAppointment(id) {
     try {
         await api(`/api/appointments/${id}/cancel`, { method: 'PUT' });
         showToast('Randevu iptal edildi.', 'info');
+        navigateTo(state.activePage);
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+}
+
+async function deleteAppointment(id) {
+    if (!confirm(`#${id} numaralı randevu kaydını kalıcı olarak silmek istediğinize emin misiniz?`)) return;
+    try {
+        await api(`/api/appointments/${id}`, { method: 'DELETE' });
+        showToast('Randevu kaydı silindi.', 'success');
         navigateTo(state.activePage);
     } catch (err) {
         showToast(err.message, 'error');
@@ -717,6 +748,7 @@ async function markAllNotifsRead() {
 async function renderStaffAppointments(filters = {}) {
     const params = new URLSearchParams();
     if (filters.date) params.append('date', filters.date);
+    if (filters.customer) params.append('customer', filters.customer);
     if (filters.plate) params.append('plate', filters.plate);
     if (filters.serviceTypeId) params.append('serviceTypeId', filters.serviceTypeId);
     if (filters.status) params.append('status', filters.status);
@@ -736,6 +768,10 @@ async function renderStaffAppointments(filters = {}) {
                 <div class="filter-field">
                     <label>Tarih</label>
                     <input type="date" id="flt-date" value="${escapeHtml(filters.date || '')}">
+                </div>
+                <div class="filter-field">
+                    <label>Müşteri</label>
+                    <input type="text" id="flt-customer" placeholder="Ad soyad veya telefon..." value="${escapeHtml(filters.customer || '')}">
                 </div>
                 <div class="filter-field">
                     <label>Plaka</label>
@@ -779,8 +815,10 @@ async function renderStaffAppointments(filters = {}) {
                             <td>
                                 <div class="btn-group">
                                     ${a.status === 'BEKLIYOR' ? `<button class="btn btn-success btn-sm" onclick="approveAppointment(${a.id})">Onayla</button>` : ''}
+                                    ${['BEKLIYOR', 'ONAYLANDI'].includes(a.status) ? `<button class="btn btn-secondary btn-sm" onclick='openEditAppointmentModal(${JSON.stringify(a)})'>Düzenle</button>` : ''}
                                     ${['BEKLIYOR', 'ONAYLANDI'].includes(a.status) ? `<button class="btn btn-primary btn-sm" onclick='openCreateWorkOrderFromAptModal(${JSON.stringify(a)})'>İş Emri Aç</button>` : ''}
-                                    ${['BEKLIYOR', 'ONAYLANDI'].includes(a.status) ? `<button class="btn btn-danger btn-sm" onclick="cancelAppointment(${a.id})">İptal</button>` : ''}
+                                    ${['BEKLIYOR', 'ONAYLANDI'].includes(a.status) ? `<button class="btn btn-warning btn-sm" onclick="cancelAppointment(${a.id})">İptal</button>` : ''}
+                                    ${a.status !== 'IS_EMRINE_DONUSTU' ? `<button class="btn btn-danger btn-sm" onclick="deleteAppointment(${a.id})">Sil</button>` : ''}
                                 </div>
                             </td>
                         </tr>`).join('')}
@@ -795,10 +833,62 @@ function applyAppointmentFilter(e) {
     e.preventDefault();
     renderStaffAppointments({
         date: document.getElementById('flt-date').value,
+        customer: document.getElementById('flt-customer').value.trim(),
         plate: document.getElementById('flt-plate').value.trim(),
         serviceTypeId: document.getElementById('flt-service').value,
         status: document.getElementById('flt-status').value
     });
+}
+
+function openEditAppointmentModal(apt) {
+    const today = new Date().toISOString().split('T')[0];
+    const activeServices = state.serviceTypes.filter(st => st.active);
+    openModal(`Randevu Güncelle (#${apt.id})`, `
+        <p style="margin-bottom:12px;font-size:13.5px;color:var(--slate-600);">
+            <span class="plate-tag">${escapeHtml(apt.vehiclePlate)}</span> — <strong>${escapeHtml(apt.customerName)}</strong>
+        </p>
+        <form onsubmit="submitEditAppointment(event, ${apt.id})">
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Randevu Tarihi</label>
+                    <input type="date" id="eapt-date" required min="${today}" value="${escapeHtml(apt.appointmentDate)}">
+                </div>
+                <div class="form-group">
+                    <label>Servis Türü</label>
+                    <select id="eapt-service" required>
+                        ${activeServices.map(st => `<option value="${st.id}" ${st.id === apt.serviceTypeId ? 'selected' : ''}>${escapeHtml(st.name)} (${formatMoney(st.basePrice)})</option>`).join('')}
+                    </select>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Açıklama</label>
+                <textarea id="eapt-desc" rows="3">${escapeHtml(apt.description || '')}</textarea>
+            </div>
+            <div class="btn-group" style="justify-content:flex-end;">
+                <button type="button" class="btn btn-secondary" onclick="closeModal()">Vazgeç</button>
+                <button type="submit" class="btn btn-primary">Randevuyu Güncelle</button>
+            </div>
+        </form>
+    `);
+}
+
+async function submitEditAppointment(e, id) {
+    e.preventDefault();
+    try {
+        await api(`/api/appointments/${id}`, {
+            method: 'PUT',
+            body: JSON.stringify({
+                appointmentDate: document.getElementById('eapt-date').value,
+                serviceTypeId: parseInt(document.getElementById('eapt-service').value, 10),
+                description: document.getElementById('eapt-desc').value.trim()
+            })
+        });
+        closeModal();
+        showToast('Randevu bilgileri güncellendi.', 'success');
+        navigateTo('staff-appointments');
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
 }
 
 async function approveAppointment(id) {
@@ -1211,7 +1301,12 @@ async function renderStaffCustomers(searchQuery = '') {
                             <td>${v.year}</td>
                             <td>${Number(v.mileage).toLocaleString('tr-TR')} km</td>
                             <td>${escapeHtml(v.customerName)}<br><small>${escapeHtml(v.customerPhone)}</small></td>
-                            <td><button class="btn btn-secondary btn-sm" onclick='openVehicleModal(${JSON.stringify(v)}, ${JSON.stringify(customers)})'>Düzenle</button></td>
+                            <td>
+                                <div class="btn-group">
+                                    <button class="btn btn-secondary btn-sm" onclick='openVehicleModal(${JSON.stringify(v)}, ${JSON.stringify(customers)})'>Düzenle</button>
+                                    <button class="btn btn-danger btn-sm" onclick="deleteVehicle(${v.id}, '${escapeHtml(v.plate)}')">Sil</button>
+                                </div>
+                            </td>
                         </tr>`).join('')}
                     </tbody>
                 </table></div>`
@@ -1414,7 +1509,12 @@ async function renderAdminStaff() {
                         <td>${escapeHtml(s.phone)}</td>
                         <td>${escapeHtml(s.specialization || '-')}</td>
                         <td><span class="badge ${s.active ? 'badge-active' : 'badge-passive'}">${s.active ? 'Aktif' : 'Pasif'}</span></td>
-                        <td><button class="btn btn-secondary btn-sm" onclick='openStaffModal(${JSON.stringify(s)})'>Düzenle</button></td>
+                        <td>
+                            <div class="btn-group">
+                                <button class="btn btn-secondary btn-sm" onclick='openStaffModal(${JSON.stringify(s)})'>Düzenle</button>
+                                <button class="btn btn-danger btn-sm" onclick="deleteStaff(${s.id}, '${escapeHtml(s.fullName)}')">Sil</button>
+                            </div>
+                        </td>
                     </tr>`).join('')}
                 </tbody>
             </table></div>`}
@@ -1500,6 +1600,17 @@ async function submitStaffModal(e, id) {
     }
 }
 
+async function deleteStaff(id, name) {
+    if (!confirm(`"${name}" adlı servis personelini silmek istediğinize emin misiniz?`)) return;
+    try {
+        await api(`/api/admin/staff/${id}`, { method: 'DELETE' });
+        showToast('Servis personeli silindi.', 'success');
+        renderAdminStaff();
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+}
+
 async function renderAdminServices() {
     const services = await api('/api/service-types?all=true');
     document.getElementById('content-area').innerHTML = `
@@ -1517,7 +1628,12 @@ async function renderAdminServices() {
                         <td><strong>${formatMoney(st.basePrice)}</strong></td>
                         <td>${st.estimatedDurationMinutes} dk</td>
                         <td><span class="badge ${st.active ? 'badge-active' : 'badge-passive'}">${st.active ? 'Aktif' : 'Pasif'}</span></td>
-                        <td><button class="btn btn-secondary btn-sm" onclick='openServiceTypeModal(${JSON.stringify(st)})'>Düzenle</button></td>
+                        <td>
+                            <div class="btn-group">
+                                <button class="btn btn-secondary btn-sm" onclick='openServiceTypeModal(${JSON.stringify(st)})'>Düzenle</button>
+                                <button class="btn btn-danger btn-sm" onclick="deleteServiceType(${st.id}, '${escapeHtml(st.name)}')">Sil</button>
+                            </div>
+                        </td>
                     </tr>`).join('')}
                 </tbody>
             </table></div>
@@ -1580,6 +1696,17 @@ async function submitServiceTypeModal(e, id) {
             showToast('Yeni servis türü eklendi.', 'success');
         }
         closeModal();
+        renderAdminServices();
+    } catch (err) {
+        showToast(err.message, 'error');
+    }
+}
+
+async function deleteServiceType(id, name) {
+    if (!confirm(`"${name}" servis türünü silmek istediğinize emin misiniz?`)) return;
+    try {
+        await api(`/api/admin/service-types/${id}`, { method: 'DELETE' });
+        showToast('Servis türü silindi.', 'success');
         renderAdminServices();
     } catch (err) {
         showToast(err.message, 'error');

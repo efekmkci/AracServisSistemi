@@ -56,9 +56,9 @@ Sistemde `com.aracservis.model.Role` enum'ı ile tanımlanan 3 rol vardır ve he
 
 | Rol | Sınıf | Temel Yetkiler ve Erişim Sınırları |
 | :--- | :--- | :--- |
-| **Müşteri (`CUSTOMER`)** | `Customer` | Kayıt olma, giriş yapma, profil güncelleme; kendi araçlarını ekleme/listeleme/güncelleme; kendi araçları için randevu oluşturma/listeleme/iptal etme; yalnızca kendi iş emirlerini, bildirimlerini ve araç bakım geçmişini görüntüleme. |
-| **Servis Personeli (`SERVICE_STAFF`)** | `ServiceStaff` | Müşteri ve araç listeleme, ad/telefon/plaka ile arama, yeni müşteri/araç ekleme ve güncelleme; randevuları tarih/plaka/servis türü/duruma göre filtreleme, onaylama, iptal etme; randevudan veya doğrudan iş emri oluşturma; iş emri durumunu State deseniyle ilerletme; Strategy deseniyle fiyat hesaplayıp kaydetme; bakım geçmişini izleme. |
-| **Yönetici (`ADMIN`)** | `Admin` | Servis personeli ekleme/listeleme/güncelleme (aktif/pasif yapma, şifre sıfırlama); servis türleri, temel fiyat ve tahmini süre tanımlama/güncelleme; özet panelde (Dashboard) tüm KPI metriklerini, ciroyu, randevuları ve iş emirlerini görüntüleme; ayrıca tüm personel operasyonlarını yönetme yetkisi. |
+| **Müşteri (`CUSTOMER`)** | `Customer` | Kayıt olma, giriş yapma, profil güncelleme; kendi araçlarını ekleme/listeleme/güncelleme/silme; kendi araçları için randevu oluşturma/listeleme/iptal etme/silme; yalnızca kendi iş emirlerini, bildirimlerini ve araç bakım geçmişini görüntüleme. |
+| **Servis Personeli (`SERVICE_STAFF`)** | `ServiceStaff` | Müşteri ve araç listeleme, ad/telefon/plaka ile arama, yeni müşteri/araç ekleme, güncelleme ve silme; randevuları tarih/müşteri/plaka/servis türü/duruma göre filtreleme, onaylama, güncelleme, iptal etme ve silme; randevudan veya doğrudan iş emri oluşturma; iş emri durumunu State deseniyle ilerletme; Strategy deseniyle fiyat hesaplayıp kaydetme (bakım geçmişiyle senkronize); bakım geçmişini izleme. |
+| **Yönetici (`ADMIN`)** | `Admin` | Servis personeli ekleme/listeleme/güncelleme/silme (aktif/pasif yapma, şifre sıfırlama); servis türleri, temel fiyat ve tahmini süre tanımlama/güncelleme/silme; özet panelde (Dashboard) tüm KPI metriklerini, ciroyu, randevuları ve iş emirlerini görüntüleme; ayrıca tüm personel operasyonlarını yönetme yetkisi. |
 
 ---
 
@@ -135,24 +135,24 @@ flowchart LR
     subgraph Sistem["PRJ-6: Araç Servis ve Bakım Yönetim Sistemi"]
         subgraph MusteriIslemleri["Müşteri Kullanım Senaryoları"]
             UC1(["Kayıt Ol / Giriş Yap / Profil Güncelle"])
-            UC2(["Kendi Araçlarını Ekle / Listele / Güncelle"])
-            UC3(["Randevu Oluştur (Çakışma Kontrollü) / İptal Et"])
+            UC2(["Kendi Araçlarını Ekle / Listele / Güncelle / Sil"])
+            UC3(["Randevu Oluştur (Çakışma Kontrollü) / İptal Et / Sil"])
             UC4(["Kendi İş Emirlerini ve Aşamalarını Takip Et"])
             UC5(["Bildirimleri ve Bakım Geçmişini Görüntüle"])
         end
 
         subgraph PersonelIslemleri["Servis Personeli Kullanım Senaryoları"]
             UC6(["Müşteri ve Araç Ara (Ad / Telefon / Plaka)"])
-            UC7(["Yeni Müşteri ve Araç Ekle / Güncelle"])
-            UC8(["Randevuları Filtrele / Onayla / İptal Et"])
+            UC7(["Yeni Müşteri ve Araç Ekle / Güncelle / Sil"])
+            UC8(["Randevuları Filtrele (Tarih/Müşteri/Plaka/Tür) / Onayla / Güncelle / İptal / Sil"])
             UC9(["Randevudan veya Doğrudan İş Emri Oluştur (Builder)"])
             UC10(["İş Emri Durumunu İlerlet (State + Observer)"])
             UC11(["Servis Ücretini Hesapla ve Kaydet (Strategy)"])
         end
 
         subgraph YoneticiIslemleri["Yönetici Kullanım Senaryoları"]
-            UC12(["Servis Personeli Ekle / Listele / Güncelle"])
-            UC13(["Servis Türleri ve Temel Fiyatları Yönet"])
+            UC12(["Servis Personeli Ekle / Listele / Güncelle / Sil"])
+            UC13(["Servis Türleri ve Temel Fiyatları Ekle / Güncelle / Sil"])
             UC14(["Özet Panelde Ciro, Randevu ve İş Emirlerini İzle"])
         end
     end

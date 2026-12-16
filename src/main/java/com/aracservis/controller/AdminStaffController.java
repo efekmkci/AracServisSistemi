@@ -98,6 +98,14 @@ public class AdminStaffController {
         );
     }
 
+    @DeleteMapping("/admin/staff/{id}")
+    public Map<String, String> deleteStaff(@RequestHeader(value = "X-Auth-Token", required = false) String token,
+                                           @PathVariable Long id) {
+        authService.requireUser(token, Role.ADMIN);
+        adminService.deleteStaff(id);
+        return Map.of("message", "Servis personeli kaydı silindi.");
+    }
+
     // --- Servis Türü ve Fiyat Yönetimi (Sadece Yönetici) ---
     @PostMapping("/admin/service-types")
     public ServiceType createServiceType(@RequestHeader(value = "X-Auth-Token", required = false) String token,
@@ -133,6 +141,14 @@ public class AdminStaffController {
                 duration,
                 active
         );
+    }
+
+    @DeleteMapping("/admin/service-types/{id}")
+    public Map<String, String> deleteServiceType(@RequestHeader(value = "X-Auth-Token", required = false) String token,
+                                                 @PathVariable Long id) {
+        authService.requireUser(token, Role.ADMIN);
+        adminService.deleteServiceType(id);
+        return Map.of("message", "Servis türü başarıyla silindi.");
     }
 
     // --- Yönetici Özet Paneli (Sadece Yönetici) ---
