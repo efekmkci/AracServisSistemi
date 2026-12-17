@@ -12,13 +12,17 @@ import com.aracservis.model.Vehicle;
 import com.aracservis.model.WorkOrder;
 import com.aracservis.pattern.builder.WorkOrderBuilder;
 import com.aracservis.pattern.factory.UserFactory;
+import com.aracservis.pattern.observer.WorkOrderObserver;
+import com.aracservis.pattern.observer.WorkOrderSubject;
 import com.aracservis.pattern.singleton.DatabaseManager;
 import com.aracservis.pattern.strategy.DiscountedPricing;
 import com.aracservis.pattern.strategy.PricingContext;
 import com.aracservis.pattern.strategy.StandardPricing;
 import com.aracservis.pattern.strategy.UrgentPricing;
+import com.aracservis.repository.AppointmentRepository;
 import com.aracservis.repository.MaintenanceHistoryRepository;
 import com.aracservis.repository.NotificationRepository;
+import com.aracservis.repository.UserRepository;
 import com.aracservis.service.AdminService;
 import com.aracservis.service.AppointmentService;
 import com.aracservis.service.AuthService;
@@ -37,6 +41,7 @@ import org.springframework.http.ResponseEntity;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -67,6 +72,12 @@ class AracServisIntegrationTest {
 
     @Autowired
     private MaintenanceHistoryRepository maintenanceHistoryRepository;
+
+    @Autowired
+    private AppointmentRepository appointmentRepository;
+
+    @Autowired
+    private UserRepository userRepository;
 
     @Test
     void testSingletonDatabaseManagerAndFileCreated() {
@@ -157,12 +168,16 @@ class AracServisIntegrationTest {
         BaseUser staff = (BaseUser) staffLogin.get("user");
 
         LocalDate testDate = LocalDate.now().plusDays(40);
+        while (appointmentRepository.existsActiveByVehicleAndDate(1L, testDate)) {
+            testDate = testDate.plusDays(1);
+        }
+        LocalDate conflictDate = testDate;
         Appointment created = appointmentService.createAppointment(customer, 1L, 1L, testDate, "Test randevu");
         assertNotNull(created.getId());
 
         // Aynı araç + aynı tarih çakışma kontrolü
         assertThrows(RuntimeException.class, () ->
-                appointmentService.createAppointment(customer, 1L, 2L, testDate, "Çakışan randevu"));
+                appointmentService.createAppointment(customer, 1L, 2L, conflictDate, "Çakışan randevu"));
 
         int notifBefore = notificationRepository.findByUserId(customer.getId()).size();
         WorkOrder wo = workOrderService.createFromAppointment(created.getId(), staff, "URGENT", 200.0, "Acil işlem");
@@ -183,8 +198,99 @@ class AracServisIntegrationTest {
                 .orElseThrow();
         assertEquals(1800.0, syncedHistory.getTotalCost());
 
-        // Test verisini temiz bırakmak için iptal edelim
+        // Test verisini temiz bırakmak ve testlerin art arda çalışabilmesi için iptal edelim
         workOrderService.transitionStatus(wo.getId(), "IPTAL_EDILDI", staff, "Otomatik test temizliği");
+        appointmentRepository.updateStatus(created.getId(), "IPTAL_EDILDI");
+    }
+
+    @Test
+    void testAbstractClassesPolymorphismAndValidation() {
+        // Abstract Class 1: BaseUser alt sınıfları polimorfik davranış ve doğrulama
+        BaseUser customer = UserFactory.createNewUser(Role.CUSTOMER, "Emre Test", "emre.test@aracservis.com", "hash", "05001112233");
+        BaseUser staff = UserFactory.createNewUser(Role.SERVICE_STAFF, "Usta Test", "usta.test@aracservis.com", "hash", "05001112234");
+        BaseUser admin = UserFactory.createNewUser(Role.ADMIN, "Yönetici Test", "yonetici.test@aracservis.com", "hash", "05001112235");
+
+        assertNotEquals(customer.getPermissions(), admin.getPermissions());
+        assertTrue(admin.getPermissions().contains("STAFF_MANAGE"));
+        assertTrue(staff.getPermissions().contains("WORKORDER_STATE_TRANSITION"));
+        assertTrue(customer.getPermissions().contains("OWN_VEHICLE_MANAGE"));
+
+        customer.setEmail("gecersiz-email");
+        assertThrows(IllegalArgumentException.class, customer::validate);
+
+        // Abstract Class 2: BaseEntity alt sınıfları doğrulama kuralları
+        Vehicle invalidVehicle = new Vehicle(null, null, 1L, "AB", "Toyota", "Corolla", 2020, 10000);
+        assertThrows(IllegalArgumentException.class, invalidVehicle::validate);
+
+        Vehicle negativeMileageVehicle = new Vehicle(null, null, 1L, "34 TST 001", "Toyota", "Corolla", 2020, -50);
+        assertThrows(IllegalArgumentException.class, negativeMileageVehicle::validate);
+
+        ServiceType invalidService = new ServiceType(null, null, "X", "Açıklama", -100.0, 30, true);
+        assertThrows(IllegalArgumentException.class, invalidService::validate);
+    }
+
+    @Test
+    void testWorkOrderBuilderValidationAndObserverAttachDetach() {
+        // Builder eksik zorunlu alan ve negatif tutar doğrulaması
+        assertThrows(IllegalArgumentException.class, () -> WorkOrderBuilder.builder()
+                .withCustomerId(3L)
+                .withServiceTypeId(1L)
+                .withBasePrice(500.0)
+                .build());
+
+        assertThrows(IllegalArgumentException.class, () -> WorkOrderBuilder.builder()
+                .withVehicleId(1L)
+                .withCustomerId(3L)
+                .withServiceTypeId(1L)
+                .withBasePrice(-10.0)
+                .build());
+
+        WorkOrder built = WorkOrderBuilder.builder()
+                .withVehicleId(1L)
+                .withCustomerId(3L)
+                .withServiceTypeId(1L)
+                .withPricingType("URGENT")
+                .withBasePrice(1000.0)
+                .withExtraPartsCost(250.0)
+                .build();
+        assertEquals(1500.0, built.getTotalPrice());
+
+        // Observer dinamik attach / detach kontrolü (gevşek bağlılık testi)
+        WorkOrderSubject isolatedSubject = new WorkOrderSubject(List.of());
+        int[] triggerCount = {0};
+        WorkOrderObserver customObserver = (wo, oldSt, newSt) -> triggerCount[0]++;
+        isolatedSubject.attach(customObserver);
+        isolatedSubject.notifyObservers(built, "BEKLIYOR", "ISLEME_ALINDI");
+        assertEquals(1, triggerCount[0]);
+
+        isolatedSubject.detach(customObserver);
+        isolatedSubject.notifyObservers(built, "ISLEME_ALINDI", "BAKIM_DEVAM_EDIYOR");
+        assertEquals(1, triggerCount[0], "Detach edilen gözlemci artık tetiklenmemelidir.");
+    }
+
+    @Test
+    void testCustomerDataIsolationBlocksCrossCustomerAccess() {
+        String tempEmail = "izole.musteri." + System.currentTimeMillis() + "@aracservis.com";
+        Map<String, Object> otherReg = authService.registerCustomer("Diğer Müşteri", tempEmail, "sifre123", "05009990011", "Kırklareli");
+        BaseUser otherCustomer = (BaseUser) otherReg.get("user");
+        String otherToken = (String) otherReg.get("token");
+
+        try {
+            // Başka müşterinin aracını güncelleme veya silme engellenmeli (403 Forbidden)
+            assertThrows(RuntimeException.class, () ->
+                    vehicleService.updateVehicle(otherCustomer, 1L, null, "34 HCK 999", "Hack", "Model", 2022, 1000));
+            assertThrows(RuntimeException.class, () ->
+                    vehicleService.deleteVehicle(otherCustomer, 1L));
+
+            // Başka müşterinin aracının bakım geçmişine API üzerinden erişim 403 dönmeli
+            HttpHeaders headers = new HttpHeaders();
+            headers.set("X-Auth-Token", otherToken);
+            ResponseEntity<Map> resp = restTemplate.exchange(
+                    "/api/maintenance-history?vehicleId=1", HttpMethod.GET, new HttpEntity<>(headers), Map.class);
+            assertEquals(HttpStatus.FORBIDDEN, resp.getStatusCode());
+        } finally {
+            userRepository.deleteById(otherCustomer.getId());
+        }
     }
 
     @Test
